@@ -6,7 +6,7 @@ Versions are `0.x` and breaking changes may occur in a minor bump. Dependency fl
 part of the public surface: raising one can break a consumer's restore, so a raise is called out
 here even when no code changed.
 
-## Unreleased
+## 0.8.0 — 2026-12-07
 
 ### Changed
 - **Breaking: `Cronex.Net.Hosting` now requires `Microsoft.Extensions.Hosting.Abstractions` 11.0.0 or higher** (was 10.0.14). A host that pins the 10.x `Microsoft.Extensions.*` packages directly must move them to 11 together with this package (restore reports NU1605 otherwise). The packages still target `net10.0`.

@@ -6,6 +6,11 @@ Versions are `0.x` and breaking changes may occur in a minor bump. Dependency fl
 part of the public surface: raising one can break a consumer's restore, so a raise is called out
 here even when no code changed.
 
+## Unreleased
+
+### Dependencies
+- Re-pinned third-party packages: `Microsoft.Extensions.Hosting.Abstractions` 11.0.0 -> 11.0.1.
+
 ## 0.8.0 — 2026-12-07
 
 ### Changed

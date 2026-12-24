@@ -290,18 +290,21 @@ The expression-level timezone affects next-occurrence calculation, DST transitio
 
 ### 3.5 DST Handling Rules
 
-Follows Vixie Cron semantics:
+An **interval expression** is one whose second, minute or hour field contains `*`, a range or a step
+(`*/30 * * * *`, `0 9-17 * * *`). Any other cron expression names **fixed times** (`30 2 * * *`). The
+implicit second `0` of a 5-field expression does not count as an interval.
 
-**Spring Forward (clock moves ahead):**
-- Non-interval expressions that map to an invalid time → adjusted to the next valid time.
-- Interval expressions → no occurrences are skipped (fire at the adjusted time).
+**Spring Forward (clock moves ahead):** an occurrence whose local time does not exist fires at the
+time shifted by the length of the gap - with 02:00 -> 03:00, `30 2 * * *` fires at 03:30. This holds
+for both kinds. An interval expression usually has an occurrence at the shifted time anyway, and the
+two are one occurrence: `*/30 * * * *` fires at 01:30, 03:00, 03:30.
 
-**Fall Back (clock moves back):**
-- Non-interval expressions → only the first occurrence fires (prevents duplicates).
-- Interval expressions → both occurrences fire (no skipping).
+**Fall Back (clock moves back):** the repeated hour exists twice. A fixed-time expression fires only
+in the first pass; an interval expression fires in both, so `*/30 * * * *` keeps firing every 30
+minutes of elapsed time.
 
-**Definition of non-interval expressions:** Expressions where none of the second, minute, or hour fields contain `*`, a range, or a step.
-Example: `0 30 1 * * *` (non-interval), `*/5 * * * *` (interval).
+**Always:** the next occurrence is later than the time it was asked from, whichever side of a change
+that time is on.
 
 ### 3.6 `@every` (Interval)
 

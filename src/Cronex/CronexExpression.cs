@@ -221,12 +221,14 @@ public sealed partial class CronexExpression
 
     /// <summary>
     /// Finds the next occurrence after the given time.
-    /// Handles timezone conversion and DST transitions (Vixie Cron semantics).
+    /// Handles timezone conversion and DST transitions: a time inside a spring-forward gap fires at its
+    /// shifted time, and in the repeated hour of a fall-back a fixed time fires once while an interval
+    /// expression (a wildcard, range or step in its second, minute or hour field) fires both times.
     /// For @every, returns from + interval (caller must track last fire time).
     /// For @once, returns the fire time if it is after from, otherwise null.
     /// </summary>
     /// <param name="from">The reference time (exclusive).</param>
-    /// <returns>The next occurrence as DateTimeOffset, or null if none.</returns>
+    /// <returns>The next occurrence, always later than <paramref name="from"/>, or null if none.</returns>
     public DateTimeOffset? GetNextOccurrence(DateTimeOffset from)
     {
         if (Options.Until.HasValue && from >= Options.Until.Value)
@@ -270,31 +272,7 @@ public sealed partial class CronexExpression
     {
         if (CronSchedule == null) return null;
 
-        var tz = TimeZoneInfo ?? System.TimeZoneInfo.Utc;
-
-        // Convert from to the schedule's timezone
-        var localFrom = TimeZoneInfo.ConvertTime(from, tz);
-        var localDt = localFrom.DateTime;
-
-        // Find next in local time
-        var nextLocal = CronSchedule.Next(localDt);
-        if (nextLocal == null) return null;
-
-        // Convert back — handle DST ambiguity
-        var result = ResolveLocalTime(nextLocal.Value, tz);
-
-        // Check if DST spring-forward made the time invalid
-        // The CronSchedule.Next already returns valid times in local,
-        // but the local time might be invalid (in a DST gap)
-        if (tz.IsInvalidTime(nextLocal.Value))
-        {
-            // Spring-forward: advance to next valid time and re-search
-            var adjusted = new DateTimeOffset(nextLocal.Value, tz.GetUtcOffset(nextLocal.Value.AddHours(1)));
-            var adjustedLocal = TimeZoneInfo.ConvertTime(adjusted, tz);
-            nextLocal = CronSchedule.Next(adjustedLocal.DateTime.AddSeconds(-1));
-            if (nextLocal == null) return null;
-            result = ResolveLocalTime(nextLocal.Value, tz);
-        }
+        var result = ZonedCronSearch.Next(CronSchedule, from, TimeZoneInfo ?? System.TimeZoneInfo.Utc);
 
         // Apply until constraint
         if (Options.Until.HasValue && result > Options.Until.Value)
@@ -363,33 +341,5 @@ public sealed partial class CronexExpression
             yielded++;
             yield return current;
         }
-    }
-
-    private static DateTimeOffset ResolveLocalTime(DateTime localDt, TimeZoneInfo tz)
-    {
-        if (tz.IsAmbiguousTime(localDt))
-        {
-            // Fall-back: use the first occurrence (standard time offset is larger)
-            var offsets = tz.GetAmbiguousTimeOffsets(localDt);
-            var offset = offsets[0];
-            for (var i = 1; i < offsets.Length; i++)
-            {
-                if (offsets[i] > offset)
-                    offset = offsets[i];
-            }
-            return new DateTimeOffset(localDt, offset);
-        }
-
-        if (tz.IsInvalidTime(localDt))
-        {
-            // Spring-forward gap — convert via UTC to get correct local time
-            // Use -2h to be safely before the gap boundary (typical gap is 1h)
-            var baseOffset = tz.GetUtcOffset(localDt.AddHours(-2));
-            var utcTime = DateTime.SpecifyKind(localDt - baseOffset, DateTimeKind.Utc);
-            var correctLocal = System.TimeZoneInfo.ConvertTimeFromUtc(utcTime, tz);
-            return new DateTimeOffset(correctLocal, tz.GetUtcOffset(correctLocal));
-        }
-
-        return new DateTimeOffset(localDt, tz.GetUtcOffset(localDt));
     }
 }

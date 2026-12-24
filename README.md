@@ -379,8 +379,8 @@ Everything in one string — no API wrappers, no builder patterns, no config obj
 
 Cronex follows Vixie Cron semantics for DST transitions:
 
-- **Spring forward** — if a scheduled time falls in the DST gap, it advances to the next valid time
-- **Fall back** — cron expressions fire once per calendar time (first occurrence); interval expressions may fire twice
+- **Spring forward** — a scheduled time inside the gap fires shifted by the length of the gap (`30 2 * * *` at 03:30)
+- **Fall back** — in the repeated hour, a fixed time (`30 1 * * *`) fires once, at its first occurrence; an interval expression (`*`, a range or a step in the second, minute or hour field) fires in both passes
 
 See the [specification §3.5](docs/specification.md#35-dst-handling-rules) for full rules.
 

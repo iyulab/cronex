@@ -135,4 +135,31 @@ public class CatchupPolicyTests
 
         fired.ShouldBeTrue();
     }
+
+    // A backlog that spans a clock change (02:00 -> 03:00 in New York): the walk to the present has to
+    // come out on the other side of it.
+    [Theory]
+    [InlineData("0 * * * * {catchup:skip}", true, 0)]
+    [InlineData("0 * * * * {catchup:once}", true, 1)]
+    [InlineData("0 * * * *", false, 0)]
+    public async Task Backlog_AcrossSpringForward_IsWalkedToThePresent(string body, bool enabled, int expectedFires)
+    {
+        var tp = new FakeTimeProvider(new DateTimeOffset(2027, 3, 14, 4, 30, 0, TimeSpan.Zero));
+        await using var scheduler = new CronexScheduler(tp);
+        var fireCount = 0;
+        scheduler.Register("test", $"TZ=America/New_York {body}", (ctx, ct) =>
+        {
+            Interlocked.Increment(ref fireCount);
+            return Task.CompletedTask;
+        });
+        scheduler.SetEnabled("test", enabled);
+
+        tp.Advance(TimeSpan.FromHours(6)); // 06:30 on the new clock
+        var tick = Task.Run(() => scheduler.TickAsync(TestContext.Current.CancellationToken), TestContext.Current.CancellationToken);
+        await tick.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+        await scheduler.WaitForIdleAsync(TestContext.Current.CancellationToken);
+
+        fireCount.ShouldBe(expectedFires);
+        scheduler.GetTrigger("test")!.NextFireTime.ShouldBe(new DateTimeOffset(2027, 3, 14, 11, 0, 0, TimeSpan.Zero));
+    }
 }

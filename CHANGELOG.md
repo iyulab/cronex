@@ -6,6 +6,14 @@ Versions are `0.x` and breaking changes may occur in a minor bump. Dependency fl
 part of the public surface: raising one can break a consumer's restore, so a raise is called out
 here even when no code changed.
 
+## Unreleased
+
+### Changed
+- **Breaking: an interval expression fires through both passes of the repeated hour when the clock moves back**, as the specification says. `0 * * * *` in `America/New_York` now fires at 01:00 EDT and again at 01:00 EST; the second pass used to be skipped. An expression that names fixed times (`30 1 * * *`) still fires once. To run once per calendar hour, list the hours (`0 0,1,2 * * *`) instead of a wildcard, range or step.
+
+### Fixed
+- **The next occurrence is always later than the time asked about**: in a time zone with DST, `GetNextOccurrence` could return the same or an earlier time - before a spring-forward gap (`0 * * * *` asked at 01:00) and inside the second pass of a fall-back hour. `Enumerate` then repeated the same occurrence, a trigger fired again and again, and `catchup:skip`, `catchup:once` or a disabled trigger never finished walking its backlog.
+
 ## 0.8.1 — 2026-12-10
 
 ### Dependencies

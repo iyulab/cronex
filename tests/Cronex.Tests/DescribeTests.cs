@@ -75,6 +75,29 @@ public class DescribeTests
         expr.Describe().ShouldBe("At 09:00 and 17:00, Monday through Friday");
     }
 
+    // === Either day field is enough, or both are needed ===
+
+    [Theory]
+    [InlineData("0 0 13 * FRI", "At midnight on day 13 or on Friday")]
+    [InlineData("0 0 13 1 FRI", "At midnight on day 13 or on Friday, in January")]
+    [InlineData("0 9 1,15 * MON-FRI", "At 09:00 on day 1 and 15 or on Monday through Friday")]
+    [InlineData("0 0 L * MON#2", "At midnight on the last day of the month or on the 2nd Monday")]
+    [InlineData("0 0 */15 * MON", "At midnight on day 1, 16 and 31 on Monday")]
+    public void Describe_BothDayFields_SaysWhetherOneIsEnough(string expression, string expected)
+        => CronexExpression.Parse(expression).Describe().ShouldBe(expected);
+
+    // === Times that are not a short list ===
+
+    [Theory]
+    [InlineData("5-1 * * * *", "Minutes 5 through 1")]
+    [InlineData("0,30 * * * *", "Minutes 0 and 30")]
+    [InlineData("0 */2 * * *", "Minute 0 past every 2 hours")]
+    [InlineData("* 9 * * *", "Every minute past hour 9")]
+    [InlineData("*/5 9-17 * * MON-FRI", "Every 5 minutes past hours 9 through 17, Monday through Friday")]
+    [InlineData("*/10 * * * * *", "Every 10 seconds past every minute")]
+    public void Describe_NamesTheFields_WhenTheTimesAreNotAShortList(string expression, string expected)
+        => CronexExpression.Parse(expression).Describe().ShouldBe(expected);
+
     // === Aliases ===
 
     [Fact]

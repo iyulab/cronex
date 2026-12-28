@@ -132,4 +132,34 @@ public class DomDowOrSemanticsTests
         cron.Matches(new DateTime(2026, 1, 1, 0, 0, 0)).ShouldBeTrue();
         cron.Matches(new DateTime(2026, 6, 15, 0, 0, 0)).ShouldBeTrue();
     }
+
+    // A step after "*" leaves the field unrestricted (cronie: a field whose first character is "*").
+    [Theory]
+    [InlineData("0 0 */2 * MON", true)]
+    [InlineData("0 0 15 * */2", true)]
+    [InlineData("0 0 */3 * */2", true)]
+    [InlineData("0 0 L * */2", true)]
+    [InlineData("0 0 1-31/2 * MON", false)]
+    [InlineData("0 0 15 * 0-6/2", false)]
+    public void Next_AStepAfterAWildcard_AsksForBothFields(string expression, bool both)
+    {
+        var fields = expression.Split(' ');
+        var dom = CronSchedule.Parse(["0", "0", fields[2], "*", "*"]);
+        var dow = CronSchedule.Parse(["0", "0", "*", "*", fields[4]]);
+        var start = new DateTimeOffset(2025, 12, 31, 12, 0, 0, TimeSpan.Zero);
+        var expected = Enumerable.Range(1, 800)
+            .Select(i => new DateTime(2025, 12, 31).AddDays(i))
+            .Where(d => both ? dom.Matches(d) && dow.Matches(d) : dom.Matches(d) || dow.Matches(d))
+            .Take(12);
+
+        CronexExpression.Parse(expression).Enumerate(start, 12).Select(o => o.UtcDateTime).ShouldBe(expected);
+    }
+
+    [Fact]
+    public void Next_LeapDayOnAWeekday_IsFound_HoweverFarItIs()
+    {
+        // February 29 on a Saturday or Sunday (*/6): 2032-02-29 is a Sunday, the next is 2048-02-29, a Saturday.
+        CronexExpression.Parse("0 0 29 2 */6").Enumerate(new DateTimeOffset(2028, 3, 1, 0, 0, 0, TimeSpan.Zero), 2)
+            .Select(o => o.Year).ShouldBe([2032, 2048]);
+    }
 }

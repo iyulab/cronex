@@ -269,17 +269,22 @@ This allows natural expression of ranges that cross midnight or wrap around the 
 
 ### 3.3.1 DOM/DOW Combined Semantics (Vixie Cron OR Rule)
 
-When both the day-of-month (DOM) and day-of-week (DOW) fields are non-wildcard (not `*`),
-the **OR** semantic is applied per the Vixie Cron standard:
+As in Vixie cron, a day field that **begins with `*`** is not restricted, also when it has a step (`*/2`). When both the
+day-of-month (DOM) and day-of-week (DOW) fields are restricted, a day that matches **either** fires; otherwise it must match both
+(a plain `*` matches every day):
 
 | DOM | DOW | Matching rule |
 |-----|-----|---------------|
 | `*` | `*` | Every day |
-| `*` | non-wildcard | Check DOW only |
-| non-wildcard | `*` | Check DOM only |
-| non-wildcard | non-wildcard | Fire if DOM **or** DOW matches |
+| `*` | restricted | Check DOW only |
+| restricted | `*` | Check DOM only |
+| restricted | restricted | Fire if DOM **or** DOW matches |
+| `*/N` | anything but `*` | Fire if DOM **and** DOW match |
+| anything but `*` | `*/N` | Fire if DOM **and** DOW match |
 
 Example: `0 0 1,15 * FRI` → fires on the 1st, 15th, **and** every Friday of each month (OR, not AND).
+`0 0 */2 * MON` → fires on the Mondays that fall on an odd day. For "every odd day or any Monday", write the step without a
+leading `*`: `0 0 1-31/2 * MON`.
 
 ### 3.4 Timezone (`TZ=`)
 

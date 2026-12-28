@@ -12,6 +12,12 @@ public sealed class CronField
     /// <summary>Whether this field is a wildcard ("*").</summary>
     public bool IsWildcard => Entries.Count == 1 && Entries[0].Kind == CronFieldEntryKind.Wildcard;
 
+    /// <summary>
+    /// Whether this field begins with <c>*</c> (<c>*</c>, <c>*/2</c>). Vixie cron calls such a day field unrestricted: it does
+    /// not turn on the "either day field" rule.
+    /// </summary>
+    public bool StartsWithWildcard => Entries[0].Kind is CronFieldEntryKind.Wildcard or CronFieldEntryKind.WildcardStep;
+
     /// <summary>The type of cron field.</summary>
     public CronFieldType FieldType { get; }
 

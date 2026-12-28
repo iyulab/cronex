@@ -80,7 +80,9 @@ public sealed partial class CronexExpression
             // specific minute, wildcard hour → "Every hour at minute N"
             sb.Append($"Every hour at minute {minuteValues[0]}");
         }
-        else if (!hourIsWild && !hourIsStep && hourValues != null && hourValues.Count >= 1)
+        else if (!hourIsWild && !hourIsStep && hourValues != null && hourValues.Count >= 1
+            && minuteValues != null && (!cron.HasSeconds || secondValues != null)
+            && hourValues.Count * minuteValues.Count * (secondValues?.Count ?? 1) <= MaxListedTimes)
         {
             // Specific hour(s) with specific minute(s) → "At HH:MM" or list
             var times = new List<string>();
@@ -121,8 +123,31 @@ public sealed partial class CronexExpression
         }
         else
         {
-            // Fallback: just describe what we can
-            sb.Append("On schedule");
+            // Not a short list of clock times: say each field in turn
+            var parts = new List<string>();
+            if (cron.HasSeconds)
+                parts.Add(DescribeField(cron.Second, "second"));
+            parts.Add(DescribeField(cron.Minute, "minute"));
+            if (!hourIsWild)
+                parts.Add(DescribeField(cron.Hour, "hour"));
+            sb.Append(char.ToUpperInvariant(parts[0][0])).Append(parts[0].AsSpan(1));
+            foreach (var part in parts.Skip(1))
+                sb.Append(" past ").Append(part);
+        }
+
+        if (cron.EitherDayMatches)
+        {
+            // Either day field is enough, and "on day 13 on Friday" would read as both
+            AppendDomConstraint(sb, cron);
+            sb.Append(" or");
+            var dow = new StringBuilder();
+            AppendDowConstraint(dow, cron);
+            sb.Append(dow.Replace(", ", " on ", 0, 2));
+            var month = new StringBuilder();
+            AppendMonthConstraint(month, cron);
+            if (month.Length > 0)
+                sb.Append(", in").Append(month, " of".Length, month.Length - " of".Length);
+            return;
         }
 
         // Day-of-month constraints
@@ -133,6 +158,24 @@ public sealed partial class CronexExpression
 
         // Day-of-week constraints
         AppendDowConstraint(sb, cron);
+    }
+
+    // A longer list of clock times is described by its fields instead
+    private const int MaxListedTimes = 12;
+
+    /// <summary>"every minute", "every 5 minutes", "minute 0", "minutes 5 through 1", "hours 9, 12 and 15".</summary>
+    private static string DescribeField(CronField field, string unit)
+    {
+        var entries = field.Entries;
+        if (entries.Count == 1 && entries[0].Kind == CronFieldEntryKind.Wildcard)
+            return $"every {unit}";
+        if (IsStepPattern(field))
+            return entries[0].Step == 1 ? $"every {unit}" : $"every {entries[0].Step} {unit}s";
+        if (entries.Count == 1 && entries[0].Kind == CronFieldEntryKind.Range)
+            return $"{unit}s {entries[0].Low} through {entries[0].High}";
+        return GetFieldValues(field) is { } values
+            ? $"{unit}{(values.Count == 1 ? "" : "s")} {JoinList(values.Select(v => v.ToString()).ToList())}"
+            : $"every {unit}";
     }
 
     private void AppendDomConstraint(StringBuilder sb, CronSchedule cron)

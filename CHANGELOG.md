@@ -6,6 +6,18 @@ Versions are `0.x` and breaking changes may occur in a minor bump. Dependency fl
 part of the public surface: raising one can break a consumer's restore, so a raise is called out
 here even when no code changed.
 
+## Unreleased
+
+### Fixed
+- **Breaking: a day field that begins with `*` and has a step counts as `*`, as in Vixie cron.** `0 0 */2 * MON` fires on the Mondays that
+  fall on an odd day; it fired on every odd day and on every Monday. The same holds for a step in the day of week (`0 0 1 * */2`).
+  Expressions with a plain `*`, or without a `*` in either day field, are unchanged. Migration: to keep the old days, write the step
+  without a leading `*` (`0 0 1-31/2 * MON`).
+- **`Describe()` says "or" where either day field is enough**: `0 0 13 * FRI` is "At midnight on day 13 or on Friday". It read as Friday the 13th.
+- **`Describe()` names the fields where it said only "On schedule", or nothing**: `0 */2 * * *` is "Minute 0 past every 2 hours", `5-1 * * * *` is
+  "Minutes 5 through 1". A time list longer than 12 entries is described by its fields too.
+- **An occurrence up to 40 years away is found** (before: 4). February 29 on a given weekday, or after a century year, came back as "no next occurrence".
+
 ## 0.9.0 — 2026-12-24
 
 ### Changed

@@ -158,7 +158,7 @@ public sealed class CronSchedule
 
     /// <summary>
     /// Finds the next occurrence of this cron schedule after the given time.
-    /// Returns null if no occurrence is found within the search limit (4 years).
+    /// Returns null if no occurrence is found within the search limit (40 years).
     /// </summary>
     /// <param name="from">The reference time (exclusive — search starts after this moment).</param>
     /// <returns>The next matching DateTime, or null if none found within limit.</returns>
@@ -168,7 +168,8 @@ public sealed class CronSchedule
         var dt = from.AddSeconds(1);
         dt = new DateTime(dt.Year, dt.Month, dt.Day, dt.Hour, dt.Minute, dt.Second, dt.Kind);
 
-        var maxYear = from.Year + 4;
+        // February 29 on a given weekday can be 40 years away (over a century year that is not a leap year).
+        var maxYear = from.Year + 40;
 
         while (dt.Year <= maxYear)
         {
@@ -248,17 +249,13 @@ public sealed class CronSchedule
 
     /// <summary>
     /// Checks whether the day (DOM and DOW) matches for the given datetime.
-    /// Implements Vixie Cron OR semantics: when both DOM and DOW are non-wildcard,
-    /// either match satisfies the condition (OR). When one is wildcard, only the
-    /// other is checked.
+    /// Implements the Vixie cron rule: when both day fields are restricted, either match is enough (OR).
+    /// A field that begins with <c>*</c> is not restricted, also with a step, and then both must match:
+    /// <c>*/2 * MON</c> is every Monday on an odd day.
     /// </summary>
     private bool MatchesDay(DateTime dt)
     {
         var date = DateOnly.FromDateTime(dt);
-
-        // Determine wildcard status (special entries count as non-wildcard)
-        var domIsWild = !DayOfMonthSpecial.HasValue && DayOfMonth.IsWildcard;
-        var dowIsWild = !DayOfWeekSpecial.HasValue && DayOfWeek.IsWildcard;
 
         var domMatch = DayOfMonthSpecial.HasValue
             ? DayOfMonthSpecial.Value.Matches(date)
@@ -268,13 +265,13 @@ public sealed class CronSchedule
             ? DayOfWeekSpecial.Value.Matches(date)
             : DayOfWeek.Matches((int)dt.DayOfWeek);
 
-        // Vixie Cron rule: both wildcard → any day; one wild → check the other;
-        // both non-wildcard → OR semantics
-        if (domIsWild && dowIsWild) return true;
-        if (domIsWild) return dowMatch;
-        if (dowIsWild) return domMatch;
-        return domMatch || dowMatch;
+        return EitherDayMatches ? domMatch || dowMatch : domMatch && dowMatch;
     }
+
+    /// <summary>Whether both day fields are restricted, so that either one is enough (special entries are restricted).</summary>
+    internal bool EitherDayMatches
+        => (DayOfMonthSpecial.HasValue || !DayOfMonth.StartsWithWildcard)
+        && (DayOfWeekSpecial.HasValue || !DayOfWeek.StartsWithWildcard);
 
     /// <summary>
     /// Finds the next matching value for a field starting from (but not including) current value.

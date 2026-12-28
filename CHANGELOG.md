@@ -6,7 +6,7 @@ Versions are `0.x` and breaking changes may occur in a minor bump. Dependency fl
 part of the public surface: raising one can break a consumer's restore, so a raise is called out
 here even when no code changed.
 
-## Unreleased
+## 0.10.0 — 2026-12-29
 
 ### Fixed
 - **Breaking: a day field that begins with `*` and has a step counts as `*`, as in Vixie cron.** `0 0 */2 * MON` fires on the Mondays that
